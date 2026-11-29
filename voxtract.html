@@ -1,0 +1,2012 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ClipScribe — video to MP3 to dialogue</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #09090b;
+        --surface: #131317;
+        --surface2: #1b1b21;
+        --border: #2a2a32;
+        --text: #f3f2ec;
+        --muted: #8e8d98;
+        --lime: #c8ff2e;
+        --coral: #ff6a47;
+        --sky: #5cc8ff;
+        --amber: #ffcf4a;
+        --ink: #0a0a0c;
+        --radius: 18px;
+        --sans:
+          "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI",
+          sans-serif;
+        --serif: "Instrument Serif", Georgia, serif;
+        --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        min-height: 100vh;
+        overflow-x: hidden;
+        -webkit-font-smoothing: antialiased;
+      }
+      .orb {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(110px);
+        opacity: 0.22;
+        pointer-events: none;
+        z-index: 0;
+        animation: drift 22s ease-in-out infinite alternate;
+      }
+      .o1 {
+        width: 520px;
+        height: 520px;
+        background: var(--lime);
+        top: -180px;
+        left: -120px;
+      }
+      .o2 {
+        width: 460px;
+        height: 460px;
+        background: var(--coral);
+        bottom: -160px;
+        right: -100px;
+        animation-delay: -8s;
+        opacity: 0.16;
+      }
+      @keyframes drift {
+        to {
+          transform: translate(60px, 40px) scale(1.12);
+        }
+      }
+      .grain {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        opacity: 0.05;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      }
+      .top,
+      .wrap {
+        position: relative;
+        z-index: 1;
+      }
+      .top {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 22px 20px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      .bars {
+        display: flex;
+        gap: 3px;
+        align-items: center;
+        height: 22px;
+      }
+      .bars i {
+        display: block;
+        width: 4px;
+        background: var(--lime);
+        border-radius: 3px;
+        animation: eq 1.1s ease-in-out infinite;
+      }
+      .bars i:nth-child(1) {
+        height: 10px;
+      }
+      .bars i:nth-child(2) {
+        height: 20px;
+        animation-delay: -0.3s;
+      }
+      .bars i:nth-child(3) {
+        height: 14px;
+        animation-delay: -0.6s;
+      }
+      .bars i:nth-child(4) {
+        height: 18px;
+        animation-delay: -0.9s;
+      }
+      @keyframes eq {
+        50% {
+          transform: scaleY(0.35);
+        }
+      }
+      .pill {
+        font-size: 12px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 99px;
+        padding: 6px 12px;
+        font-family: var(--mono);
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 28px 20px 90px;
+      }
+      .hero {
+        padding: 34px 0 26px;
+      }
+      .hero h1 {
+        font-size: clamp(38px, 7vw, 74px);
+        line-height: 0.98;
+        letter-spacing: -0.045em;
+        margin: 0 0 16px;
+        font-weight: 800;
+      }
+      .hero h1 em {
+        font-family: var(--serif);
+        font-weight: 400;
+        color: var(--lime);
+        letter-spacing: -0.02em;
+        padding-right: 4px;
+      }
+      .hero p {
+        color: var(--muted);
+        font-size: 18px;
+        max-width: 560px;
+        margin: 0;
+        line-height: 1.5;
+      }
+      .panel {
+        background: linear-gradient(180deg, var(--surface), #101014);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        margin-bottom: 16px;
+        position: relative;
+      }
+      .hidden {
+        display: none !important;
+      }
+      /* input */
+      .inputbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 6px 6px 6px 16px;
+        transition: 0.2s;
+      }
+      .inputbar:focus-within {
+        border-color: var(--lime);
+        box-shadow: 0 0 0 4px rgba(200, 255, 46, 0.12);
+      }
+      .inputbar svg {
+        flex: none;
+        color: var(--muted);
+      }
+      .inputbar input {
+        flex: 1;
+        min-width: 0;
+        background: none;
+        border: 0;
+        outline: 0;
+        color: var(--text);
+        font: 500 16px var(--sans);
+        padding: 12px 0;
+      }
+      .inputbar input::placeholder {
+        color: #5d5c66;
+      }
+      button {
+        font-family: var(--sans);
+        cursor: pointer;
+        border: 0;
+        border-radius: 11px;
+        font-weight: 700;
+        font-size: 15px;
+        padding: 12px 18px;
+        transition:
+          transform 0.12s,
+          background 0.2s,
+          opacity 0.2s,
+          box-shadow 0.2s;
+        color: var(--text);
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+      }
+      .primary {
+        background: var(--lime);
+        color: var(--ink);
+        box-shadow: 0 8px 28px -8px rgba(200, 255, 46, 0.55);
+      }
+      .primary:hover:not(:disabled) {
+        box-shadow: 0 10px 34px -6px rgba(200, 255, 46, 0.75);
+      }
+      .ghost {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+      }
+      .ghost:hover:not(:disabled) {
+        background: #24242c;
+      }
+      .small {
+        padding: 8px 12px;
+        font-size: 13px;
+        border-radius: 9px;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+        align-items: center;
+      }
+      .cfg {
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+        padding-top: 14px;
+        border-top: 1px dashed var(--border);
+      }
+      label.f {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        font-family: var(--mono);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      label.f select,
+      label.f input {
+        margin-top: 6px;
+        width: 100%;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font: 500 14px var(--sans);
+        outline: 0;
+        text-transform: none;
+        letter-spacing: 0;
+      }
+      label.f select:focus,
+      label.f input:focus {
+        border-color: var(--lime);
+      }
+      /* stepper */
+      .stepper {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+        position: relative;
+      }
+      .step {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 13px;
+        background: var(--bg);
+        transition: 0.3s;
+        min-width: 0;
+      }
+      .step b {
+        flex: none;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font: 600 13px var(--mono);
+        background: var(--surface2);
+        color: var(--muted);
+        transition: 0.3s;
+      }
+      .step span {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .step.active {
+        border-color: var(--lime);
+      }
+      .step.active b {
+        background: var(--lime);
+        color: var(--ink);
+        animation: pulse 1.4s infinite;
+      }
+      .step.active span {
+        color: var(--text);
+      }
+      .step.done b {
+        background: rgba(200, 255, 46, 0.16);
+        color: var(--lime);
+      }
+      .step.done span {
+        color: var(--text);
+      }
+      .step.error {
+        border-color: var(--coral);
+      }
+      .step.error b {
+        background: var(--coral);
+        color: var(--ink);
+      }
+      @keyframes pulse {
+        50% {
+          box-shadow: 0 0 0 6px rgba(200, 255, 46, 0.18);
+        }
+      }
+      .msg {
+        margin-top: 14px;
+        font-size: 14px;
+        color: var(--muted);
+        min-height: 20px;
+        font-family: var(--mono);
+      }
+      .msg.ok {
+        color: var(--lime);
+      }
+      .msg.err {
+        color: var(--coral);
+      }
+      .gbar {
+        height: 5px;
+        border-radius: 9px;
+        background: var(--surface2);
+        overflow: hidden;
+        margin-top: 10px;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      .gbar.on {
+        opacity: 1;
+      }
+      .gbar div {
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, var(--lime), var(--sky));
+        border-radius: 9px;
+        transition: width 0.25s;
+      }
+      .gbar.indet div {
+        width: 40% !important;
+        animation: slide 1.2s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% {
+          margin-left: -40%;
+        }
+        100% {
+          margin-left: 100%;
+        }
+      }
+      /* studio */
+      .studio {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        gap: 18px;
+      }
+      .vwrap {
+        border-radius: 14px;
+        overflow: hidden;
+        background: #000;
+        border: 1px solid var(--border);
+      }
+      video {
+        width: 100%;
+        display: block;
+        max-height: 380px;
+        background: #000;
+      }
+      .wave {
+        margin-top: 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 8px;
+        cursor: pointer;
+      }
+      canvas {
+        width: 100%;
+        height: 84px;
+        display: block;
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .side h3 {
+        margin: 0 0 2px;
+        font-size: 13px;
+        font-family: var(--mono);
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        font-weight: 400;
+      }
+      .side .btnrow {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .side .btnrow > * {
+        flex: 1;
+        text-align: center;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      a.btn {
+        display: inline-block;
+        border-radius: 11px;
+        font-weight: 700;
+        font-size: 15px;
+        padding: 12px 18px;
+        color: var(--text);
+        background: var(--surface2);
+        border: 1px solid var(--border);
+      }
+      a.btn:hover {
+        background: #24242c;
+      }
+      audio {
+        width: 100%;
+        height: 40px;
+      }
+      .kv {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .kv span {
+        font: 12px var(--mono);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 5px 9px;
+        border-radius: 8px;
+      }
+      .kv span b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      /* transcript */
+      .trhead {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .trhead h2 {
+        margin: 0;
+        font-size: 26px;
+        letter-spacing: -0.03em;
+      }
+      .trhead h2 em {
+        font-family: var(--serif);
+        font-weight: 400;
+        color: var(--lime);
+      }
+      .toolbar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .search {
+        flex: 1;
+        min-width: 160px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        color: var(--text);
+        font: 500 14px var(--sans);
+        outline: 0;
+      }
+      .search:focus {
+        border-color: var(--lime);
+      }
+      .seg {
+        display: inline-flex;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 3px;
+      }
+      .seg button {
+        background: none;
+        padding: 7px 12px;
+        font-size: 13px;
+        border-radius: 8px;
+        color: var(--muted);
+      }
+      .seg button.on {
+        background: var(--surface2);
+        color: var(--text);
+      }
+      .toolbar select {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 9px 10px;
+        font: 600 13px var(--sans);
+        outline: 0;
+      }
+      .follow {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+        color: var(--muted);
+        cursor: pointer;
+        user-select: none;
+      }
+      .follow input {
+        accent-color: var(--lime);
+      }
+      .legend {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .chip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        border-radius: 99px;
+        padding: 5px 12px 5px 8px;
+      }
+      .chip i {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--c);
+      }
+      .chip input {
+        background: none;
+        border: 0;
+        outline: 0;
+        color: var(--text);
+        font: 600 13px var(--sans);
+        width: 100px;
+      }
+      .stats {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .stats span {
+        font: 12px var(--mono);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 5px 9px;
+        border-radius: 8px;
+      }
+      .stats b {
+        color: var(--text);
+      }
+      .turns {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 640px;
+        overflow: auto;
+        padding-right: 6px;
+        scroll-behavior: smooth;
+      }
+      .turns::-webkit-scrollbar {
+        width: 8px;
+      }
+      .turns::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 9px;
+      }
+      .turn {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        --c: var(--lime);
+      }
+      .avatar {
+        flex: none;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--c) 18%, transparent);
+        color: var(--c);
+        border: 1.5px solid var(--c);
+        font: 700 13px var(--mono);
+        padding: 0;
+        display: grid;
+        place-items: center;
+      }
+      .bubble {
+        flex: 1;
+        min-width: 0;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--c);
+        border-radius: 4px 14px 14px 14px;
+        padding: 10px 14px;
+        transition: 0.25s;
+      }
+      .turn.active .bubble {
+        background: color-mix(in srgb, var(--c) 9%, var(--bg));
+        border-color: var(--c);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 14%, transparent);
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 4px;
+      }
+      .name {
+        font-weight: 800;
+        font-size: 13px;
+        color: var(--c);
+      }
+      .ts {
+        background: none;
+        padding: 2px 7px;
+        font: 12px var(--mono);
+        color: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+      }
+      .ts:hover {
+        color: var(--ink);
+        background: var(--c);
+        border-color: var(--c);
+      }
+      .txt {
+        outline: 0;
+        font-size: 16px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .txt:focus {
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 6px;
+      }
+      mark {
+        background: var(--amber);
+        color: var(--ink);
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .plain {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        max-height: 640px;
+        overflow: auto;
+        white-space: pre-wrap;
+        font: 14px/1.7 var(--mono);
+        color: #d8d7d0;
+      }
+      .empty {
+        border: 1.5px dashed var(--border);
+        border-radius: 14px;
+        padding: 40px 20px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .empty h4 {
+        margin: 0 0 6px;
+        color: var(--text);
+        font-size: 18px;
+      }
+      .note {
+        margin-top: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .drop {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(9, 9, 11, 0.88);
+        backdrop-filter: blur(6px);
+        display: none;
+        place-items: center;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+      }
+      .drop.on {
+        display: grid;
+      }
+      .drop div {
+        border: 2px dashed var(--lime);
+        border-radius: 24px;
+        padding: 60px 80px;
+        color: var(--lime);
+      }
+      .toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translate(-50%, 30px);
+        background: var(--text);
+        color: var(--ink);
+        padding: 11px 18px;
+        border-radius: 12px;
+        font-weight: 700;
+        font-size: 14px;
+        opacity: 0;
+        transition: 0.3s;
+        z-index: 60;
+        pointer-events: none;
+      }
+      .toast.on {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      @media (max-width: 760px) {
+        .studio {
+          grid-template-columns: 1fr;
+        }
+        .stepper {
+          grid-template-columns: 1fr 1fr;
+        }
+        .pill {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="orb o1"></div>
+    <div class="orb o2"></div>
+    <div class="grain"></div>
+    <div class="drop" id="drop"><div>Drop a video or audio file</div></div>
+    <div class="toast" id="toast"></div>
+
+    <header class="top">
+      <div class="logo">
+        <div class="bars"><i></i><i></i><i></i><i></i></div>
+        ClipScribe
+      </div>
+      <div class="pill">transcription runs in your browser</div>
+    </header>
+
+    <main class="wrap">
+      <section class="hero">
+        <h1>Paste a link.<br />Get the <em>conversation.</em></h1>
+        <p>
+          Download a Facebook video, pull out the MP3, and get a transcript
+          split into who-said-what — all from one page.
+        </p>
+      </section>
+
+      <!-- SOURCE -->
+      <section class="panel">
+        <div class="inputbar">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+            <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+          </svg>
+          <input
+            type="text"
+            id="fbUrl"
+            placeholder="https://www.facebook.com/watch/?v=…  or  fb.watch/…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="ghost small" id="pasteBtn">Paste</button>
+        </div>
+        <div class="actions">
+          <button class="primary" id="runAll">✦ Do everything</button>
+          <button class="ghost" id="fetchBtn">Download video only</button>
+          <button class="ghost" id="pickBtn">Upload a file</button>
+          <button class="ghost" id="cfgBtn" style="margin-left: auto">
+            Settings
+          </button>
+          <input
+            type="file"
+            id="fileInput"
+            accept="video/*,audio/*"
+            class="hidden"
+          />
+        </div>
+        <div class="cfg hidden" id="cfg">
+          <label class="f"
+            >Backend URL<input
+              type="text"
+              id="apiBase"
+              placeholder="empty = same origin"
+          /></label>
+          <label class="f"
+            >MP3 quality
+            <select id="bitrate">
+              <option value="64">64 kbps (small)</option>
+              <option value="128" selected>128 kbps</option>
+              <option value="192">192 kbps</option>
+            </select></label
+          >
+          <label class="f"
+            >Spoken language
+            <select id="lang">
+              <option value="">Auto-detect</option>
+              <option value="english">English</option>
+              <option value="urdu">Urdu</option>
+              <option value="hindi">Hindi</option>
+              <option value="arabic">Arabic</option>
+              <option value="spanish">Spanish</option>
+              <option value="french">French</option>
+              <option value="german">German</option>
+            </select></label
+          >
+          <label class="f"
+            >Whisper model
+            <select id="model">
+              <option value="Xenova/whisper-tiny">Tiny — fastest</option>
+              <option value="Xenova/whisper-base" selected>
+                Base — balanced
+              </option>
+              <option value="Xenova/whisper-small">
+                Small — most accurate
+              </option>
+            </select></label
+          >
+        </div>
+      </section>
+
+      <!-- PIPELINE -->
+      <section class="panel">
+        <div class="stepper">
+          <div class="step" id="s1"><b>1</b><span>Get video</span></div>
+          <div class="step" id="s2"><b>2</b><span>Make MP3</span></div>
+          <div class="step" id="s3"><b>3</b><span>Transcribe</span></div>
+          <div class="step" id="s4"><b>4</b><span>Split speakers</span></div>
+        </div>
+        <div class="msg" id="msg">Ready when you are.</div>
+        <div class="gbar" id="gbar"><div></div></div>
+      </section>
+
+      <!-- STUDIO -->
+      <section class="panel studio hidden" id="studio">
+        <div>
+          <div class="vwrap">
+            <video id="player" controls playsinline></video>
+          </div>
+          <div class="wave" id="waveBox" title="Click to seek">
+            <canvas id="wave"></canvas>
+          </div>
+        </div>
+        <div class="side">
+          <div>
+            <h3>Video</h3>
+            <div class="btnrow">
+              <a class="btn" id="dlVideo" download="video.mp4">⬇ Save video</a>
+            </div>
+          </div>
+          <div>
+            <h3>Audio</h3>
+            <audio id="mp3Player" controls class="hidden"></audio>
+            <div class="btnrow" style="margin-top: 8px">
+              <button class="ghost" id="mp3Btn">Convert to MP3</button>
+              <a class="btn hidden" id="dlMp3" download="audio.mp3"
+                >⬇ Save MP3</a
+              >
+            </div>
+          </div>
+          <div>
+            <h3>Transcript</h3>
+            <div class="btnrow">
+              <button class="ghost" id="trBtn">Transcribe</button>
+            </div>
+          </div>
+          <div class="kv" id="mediaInfo"></div>
+        </div>
+      </section>
+
+      <!-- TRANSCRIPT -->
+      <section class="panel hidden" id="trPanel">
+        <div class="trhead">
+          <h2>The <em>dialogue</em></h2>
+          <div class="stats" id="stats"></div>
+        </div>
+        <div class="toolbar">
+          <input
+            class="search"
+            id="search"
+            placeholder="Search the transcript…"
+          />
+          <div class="seg" id="viewSeg">
+            <button class="on" data-v="chat">Dialogue</button
+            ><button data-v="plain">Plain</button>
+          </div>
+          <select id="spk" title="Number of speakers">
+            <option value="1">1 speaker</option>
+            <option value="2" selected>2 speakers</option>
+            <option value="3">3 speakers</option>
+            <option value="4">4 speakers</option>
+          </select>
+          <label class="follow"
+            ><input type="checkbox" id="follow" checked />Follow along</label
+          >
+        </div>
+        <div class="legend" id="legend"></div>
+        <div id="chatView">
+          <div class="turns" id="turns"></div>
+        </div>
+        <div class="plain hidden" id="plainView"></div>
+        <div class="empty" id="emptyView">
+          <h4>Your dialogue will show up here</h4>
+          Run “Transcribe” and each line appears with a timestamp and speaker.
+        </div>
+        <div class="toolbar" style="margin: 16px 0 0">
+          <button class="ghost small" id="copyBtn">Copy</button>
+          <button class="ghost small" data-exp="txt">.txt</button>
+          <button class="ghost small" data-exp="srt">.srt</button>
+          <button class="ghost small" data-exp="vtt">.vtt</button>
+          <button class="ghost small" data-exp="json">.json</button>
+        </div>
+        <div class="note">
+          Speakers are detected from voice characteristics (pitch and tone), so
+          it’s a good guess, not a guarantee. Click a round avatar to reassign a
+          line, click a name chip to rename, and click any text to edit it.
+          Choose the speaker count above if the auto split is off.
+        </div>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+    <script>
+      (() => {
+        "use strict";
+        const $ = (id) => document.getElementById(id);
+        const COLORS = ["#c8ff2e", "#ff6a47", "#5cc8ff", "#ffcf4a"];
+        const S = {
+          video: null,
+          decoded: null,
+          mp3: null,
+          audio16: null,
+          segs: [],
+          turns: [],
+          names: ["Speaker 1", "Speaker 2", "Speaker 3", "Speaker 4"],
+          peaks: null,
+          busy: false,
+          view: "chat",
+          query: "",
+          name: "video.mp4",
+          vurl: null,
+        };
+
+        if (location.protocol === "file:")
+          $("apiBase").value = "http://localhost:8000";
+
+        /* ---------- helpers ---------- */
+        const fmtMB = (b) => (b / 1048576).toFixed(1) + " MB";
+        const pad = (n, l = 2) => String(n).padStart(l, "0");
+        function fmt(t) {
+          t = Math.max(0, t || 0);
+          const h = Math.floor(t / 3600),
+            m = Math.floor((t % 3600) / 60),
+            s = Math.floor(t % 60);
+          return (h ? h + ":" + pad(m) : m) + ":" + pad(s);
+        }
+        function fmtSrt(t, sep) {
+          const h = Math.floor(t / 3600),
+            m = Math.floor((t % 3600) / 60),
+            s = Math.floor(t % 60),
+            ms = Math.round((t % 1) * 1000);
+          return `${pad(h)}:${pad(m)}:${pad(s)}${sep}${pad(ms, 3)}`;
+        }
+        const esc = (s) =>
+          s.replace(
+            /[&<>"]/g,
+            (c) =>
+              ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+          );
+        const tick = () => new Promise((r) => setTimeout(r, 16));
+        let toastT;
+        function toast(m) {
+          const t = $("toast");
+          t.textContent = m;
+          t.classList.add("on");
+          clearTimeout(toastT);
+          toastT = setTimeout(() => t.classList.remove("on"), 2200);
+        }
+        function setStep(n, state) {
+          $("s" + n).className = "step" + (state ? " " + state : "");
+        }
+        function say(text, type, pct) {
+          const m = $("msg");
+          m.textContent = text;
+          m.className = "msg" + (type ? " " + type : "");
+          const g = $("gbar");
+          g.classList.toggle("on", pct != null);
+          g.classList.toggle("indet", pct === "indet");
+          if (typeof pct === "number")
+            g.firstElementChild.style.width = Math.min(100, pct) + "%";
+        }
+        function setBusy(b) {
+          S.busy = b;
+          ["runAll", "fetchBtn", "mp3Btn", "trBtn"].forEach(
+            (id) => ($(id).disabled = b),
+          );
+        }
+
+        /* ---------- step 1: video ---------- */
+        function loadVideo(blob, name) {
+          if (S.vurl) URL.revokeObjectURL(S.vurl);
+          Object.assign(S, {
+            video: blob,
+            decoded: null,
+            mp3: null,
+            audio16: null,
+            segs: [],
+            turns: [],
+            peaks: null,
+            name: name || "video.mp4",
+          });
+          S.vurl = URL.createObjectURL(blob);
+          $("player").src = S.vurl;
+          $("dlVideo").href = S.vurl;
+          $("dlVideo").download = S.name;
+          $("studio").classList.remove("hidden");
+          $("trPanel").classList.remove("hidden");
+          $("mp3Player").classList.add("hidden");
+          $("dlMp3").classList.add("hidden");
+          $("mediaInfo").innerHTML =
+            `<span>size <b>${fmtMB(blob.size)}</b></span>`;
+          [2, 3, 4].forEach((n) => setStep(n, ""));
+          setStep(1, "done");
+          renderAll();
+          drawWave();
+        }
+        async function fetchVideo(link) {
+          if (!/^https?:\/\//i.test(link)) {
+            say("Paste a valid Facebook video URL first.", "err");
+            setStep(1, "error");
+            throw new Error("bad url");
+          }
+          setStep(1, "active");
+          say("Asking the server to fetch your video…", "", 4);
+          const base = $("apiBase").value.trim().replace(/\/$/, "");
+          try {
+            const res = await fetch(
+              base + "/api/download?url=" + encodeURIComponent(link),
+            );
+            if (!res.ok) {
+              let e = "Server error " + res.status;
+              try {
+                e = (await res.json()).error || e;
+              } catch (_) {}
+              throw new Error(e);
+            }
+            const total = +res.headers.get("Content-Length") || 0;
+            const rd = res.body.getReader(),
+              chunks = [];
+            let got = 0;
+            for (;;) {
+              const { done, value } = await rd.read();
+              if (done) break;
+              chunks.push(value);
+              got += value.length;
+              say(
+                "Downloading… " + fmtMB(got),
+                "",
+                total ? (got / total) * 100 : "indet",
+              );
+            }
+            loadVideo(
+              new Blob(chunks, {
+                type: res.headers.get("Content-Type") || "video/mp4",
+              }),
+              "facebook_video.mp4",
+            );
+            say("Video downloaded (" + fmtMB(got) + ").", "ok", 100);
+          } catch (e) {
+            setStep(1, "error");
+            say(
+              e.message +
+                " — is server.py running? You can upload the file instead.",
+              "err",
+            );
+            throw e;
+          }
+        }
+
+        /* ---------- audio decode + waveform ---------- */
+        async function ensureDecoded() {
+          if (S.decoded) return S.decoded;
+          say("Reading the audio track…", "", "indet");
+          const buf = await S.video.arrayBuffer();
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          try {
+            S.decoded = await ctx.decodeAudioData(buf);
+          } finally {
+            ctx.close();
+          }
+          const d = S.decoded.getChannelData(0),
+            W = 900,
+            step = Math.max(1, Math.floor(d.length / W)),
+            p = new Float32Array(W);
+          let mx = 0;
+          for (let i = 0; i < W; i++) {
+            let m = 0;
+            for (
+              let j = i * step,
+                e = Math.min(d.length, j + step),
+                k = Math.max(1, step >> 6);
+              j < e;
+              j += k
+            ) {
+              const a = Math.abs(d[j]);
+              if (a > m) m = a;
+            }
+            p[i] = m;
+            if (m > mx) mx = m;
+          }
+          for (let i = 0; i < W; i++) p[i] /= mx || 1;
+          S.peaks = p;
+          $("mediaInfo").innerHTML =
+            `<span>size <b>${fmtMB(S.video.size)}</b></span><span>length <b>${fmt(S.decoded.duration)}</b></span><span>rate <b>${S.decoded.sampleRate / 1000} kHz</b></span><span>ch <b>${S.decoded.numberOfChannels}</b></span>`;
+          drawWave();
+          return S.decoded;
+        }
+        let raf = 0;
+        function drawWave() {
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(() => {
+            const c = $("wave"),
+              dpr = window.devicePixelRatio || 1,
+              w = c.clientWidth,
+              h = c.clientHeight;
+            if (!w) return;
+            c.width = w * dpr;
+            c.height = h * dpr;
+            const x = c.getContext("2d");
+            x.scale(dpr, dpr);
+            x.clearRect(0, 0, w, h);
+            const v = $("player"),
+              dur = v.duration || (S.decoded && S.decoded.duration) || 0,
+              prog = dur ? v.currentTime / dur : 0;
+            const n = Math.floor(w / 5),
+              mid = (h - 8) / 2;
+            for (let i = 0; i < n; i++) {
+              let m = 0;
+              if (S.peaks) {
+                const a = Math.floor((i / n) * S.peaks.length),
+                  b = Math.max(
+                    a + 1,
+                    Math.floor(((i + 1) / n) * S.peaks.length),
+                  );
+                for (let k = a; k < b; k++) m = Math.max(m, S.peaks[k]);
+              } else m = 0.06;
+              const bh = Math.max(3, m * (h - 10));
+              x.fillStyle = i / n <= prog ? "#c8ff2e" : "#3a3a44";
+              x.beginPath();
+              x.roundRect(i * 5, mid - bh / 2, 3, bh, 2);
+              x.fill();
+            }
+            if (dur)
+              for (const t of S.turns) {
+                x.fillStyle = COLORS[t.spk];
+                x.fillRect(
+                  (t.start / dur) * w,
+                  h - 4,
+                  Math.max(2, ((t.end - t.start) / dur) * w),
+                  4,
+                );
+              }
+          });
+        }
+        $("waveBox").onclick = (e) => {
+          const v = $("player"),
+            dur = v.duration || (S.decoded && S.decoded.duration);
+          if (!dur) return;
+          const r = $("wave").getBoundingClientRect();
+          v.currentTime = ((e.clientX - r.left) / r.width) * dur;
+          v.play();
+        };
+        window.addEventListener("resize", drawWave);
+
+        /* ---------- step 2: MP3 ---------- */
+        async function makeMp3() {
+          setStep(2, "active");
+          try {
+            const ab = await ensureDecoded(),
+              sr = ab.sampleRate,
+              ch = Math.min(2, ab.numberOfChannels),
+              kbps = +$("bitrate").value;
+            const enc = new lamejs.Mp3Encoder(ch, sr, kbps);
+            const i16 = (f) => {
+              const o = new Int16Array(f.length);
+              for (let i = 0; i < f.length; i++) {
+                const s = Math.max(-1, Math.min(1, f[i]));
+                o[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+              }
+              return o;
+            };
+            const L = i16(ab.getChannelData(0)),
+              R = ch > 1 ? i16(ab.getChannelData(1)) : null,
+              blk = 11520,
+              parts = [];
+            for (let i = 0, c = 0; i < L.length; i += blk, c++) {
+              const out =
+                ch > 1
+                  ? enc.encodeBuffer(
+                      L.subarray(i, i + blk),
+                      R.subarray(i, i + blk),
+                    )
+                  : enc.encodeBuffer(L.subarray(i, i + blk));
+              if (out.length) parts.push(new Uint8Array(out));
+              if (c % 40 === 0) {
+                say(
+                  "Encoding MP3… " + Math.round((i / L.length) * 100) + "%",
+                  "",
+                  (i / L.length) * 100,
+                );
+                await tick();
+              }
+            }
+            const end = enc.flush();
+            if (end.length) parts.push(new Uint8Array(end));
+            S.mp3 = new Blob(parts, { type: "audio/mpeg" });
+            const url = URL.createObjectURL(S.mp3);
+            $("mp3Player").src = url;
+            $("mp3Player").classList.remove("hidden");
+            $("dlMp3").href = url;
+            $("dlMp3").download = S.name.replace(/\.[^.]+$/, "") + ".mp3";
+            $("dlMp3").classList.remove("hidden");
+            setStep(2, "done");
+            say("MP3 ready (" + fmtMB(S.mp3.size) + ").", "ok", 100);
+          } catch (e) {
+            setStep(2, "error");
+            say(
+              "MP3 failed: " +
+                e.message +
+                " (the browser may not support this file’s audio).",
+              "err",
+            );
+            throw e;
+          }
+        }
+
+        /* ---------- speaker detection (voice features + k-means) ---------- */
+        function fft(re, im) {
+          const n = re.length;
+          for (let i = 1, j = 0; i < n; i++) {
+            let b = n >> 1;
+            for (; j & b; b >>= 1) j ^= b;
+            j ^= b;
+            if (i < j) {
+              let t = re[i];
+              re[i] = re[j];
+              re[j] = t;
+              t = im[i];
+              im[i] = im[j];
+              im[j] = t;
+            }
+          }
+          for (let len = 2; len <= n; len <<= 1) {
+            const a = (-2 * Math.PI) / len,
+              wr = Math.cos(a),
+              wi = Math.sin(a),
+              h = len >> 1;
+            for (let i = 0; i < n; i += len) {
+              let cr = 1,
+                ci = 0;
+              for (let j = 0; j < h; j++) {
+                const u = i + j,
+                  v = u + h,
+                  xr = re[v] * cr - im[v] * ci,
+                  xi = re[v] * ci + im[v] * cr;
+                re[v] = re[u] - xr;
+                im[v] = im[u] - xi;
+                re[u] += xr;
+                im[u] += xi;
+                const t = cr * wr - ci * wi;
+                ci = cr * wi + ci * wr;
+                cr = t;
+              }
+            }
+          }
+        }
+        const FN = 512,
+          MEL = (() => {
+            const M = 26,
+              h2m = (h) => 2595 * Math.log10(1 + h / 700),
+              m2h = (m) => 700 * (10 ** (m / 2595) - 1),
+              lo = h2m(80),
+              hi = h2m(7600);
+            const bins = Array.from({ length: M + 2 }, (_, i) =>
+                Math.floor(
+                  ((FN + 1) * m2h(lo + ((hi - lo) * i) / (M + 1))) / 16000,
+                ),
+              ),
+              fb = [];
+            for (let m = 1; m <= M; m++) {
+              const f = new Float32Array(FN / 2 + 1);
+              for (let k = bins[m - 1]; k < bins[m]; k++)
+                f[k] = (k - bins[m - 1]) / (bins[m] - bins[m - 1] || 1);
+              for (let k = bins[m]; k < bins[m + 1]; k++)
+                f[k] = (bins[m + 1] - k) / (bins[m + 1] - bins[m] || 1);
+              fb.push(f);
+            }
+            return fb;
+          })(),
+          HANN = Float32Array.from(
+            { length: FN },
+            (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (FN - 1)),
+          );
+
+        function voiceFeatures(a) {
+          if (a.length < FN * 2) return null;
+          const nf = Math.min(140, Math.floor((a.length - FN) / 160)),
+            step = Math.max(80, Math.floor((a.length - FN) / Math.max(1, nf))),
+            frames = [];
+          let sum = 0;
+          for (let s = 0; s + FN <= a.length; s += step) {
+            let e = 0;
+            for (let i = 0; i < FN; i++) e += a[s + i] * a[s + i];
+            const r = Math.sqrt(e / FN);
+            frames.push([s, r]);
+            sum += r;
+          }
+          const thr = Math.max(1e-4, (0.7 * sum) / frames.length),
+            M = MEL.length,
+            cep = new Float64Array(12),
+            f0s = [];
+          let cnt = 0;
+          const re = new Float32Array(FN),
+            im = new Float32Array(FN),
+            lm = new Float32Array(M);
+          for (const [s, r] of frames) {
+            if (r < thr) continue;
+            for (let i = 0; i < FN; i++) {
+              re[i] = a[s + i] * HANN[i];
+              im[i] = 0;
+            }
+            fft(re, im);
+            for (let m = 0; m < M; m++) {
+              let e = 0;
+              const f = MEL[m];
+              for (let k = 0; k <= FN / 2; k++)
+                if (f[k]) e += f[k] * (re[k] * re[k] + im[k] * im[k]);
+              lm[m] = Math.log(e + 1e-9);
+            }
+            for (let k = 1; k <= 12; k++) {
+              let c = 0;
+              for (let m = 0; m < M; m++)
+                c += lm[m] * Math.cos((Math.PI * k * (m + 0.5)) / M);
+              cep[k - 1] += c;
+            }
+            cnt++;
+            let r0 = 0;
+            for (let i = 0; i < FN; i++) r0 += a[s + i] * a[s + i];
+            let best = 0,
+              bl = 0;
+            for (let l = 40; l <= 228; l++) {
+              let c = 0;
+              for (let i = 0; i + l < FN; i++) c += a[s + i] * a[s + i + l];
+              c /= r0 || 1;
+              if (c > best) {
+                best = c;
+                bl = l;
+              }
+            }
+            if (best > 0.35) f0s.push(16000 / bl);
+          }
+          if (cnt < 3) return null;
+          f0s.sort((x, y) => x - y);
+          return {
+            cep: Array.from(cep, (c) => c / cnt),
+            f0: f0s.length >= 3 ? Math.log(f0s[f0s.length >> 1]) : null,
+          };
+        }
+        function mulberry(a) {
+          return () => {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+        function kmeans(X, k) {
+          const n = X.length,
+            d = X[0].length,
+            dist = (a, b) => {
+              let s = 0;
+              for (let i = 0; i < d; i++) s += (a[i] - b[i]) ** 2;
+              return s;
+            };
+          let best = null;
+          for (let r = 0; r < 12; r++) {
+            const rnd = mulberry(77 + r * 131),
+              C = [X[Math.floor(rnd() * n)].slice()];
+            while (C.length < k) {
+              const D = X.map((x) => Math.min(...C.map((c) => dist(x, c)))),
+                tot = D.reduce((a, b) => a + b, 0);
+              let t = rnd() * tot,
+                i = 0;
+              for (; i < n - 1; i++) {
+                t -= D[i];
+                if (t <= 0) break;
+              }
+              C.push(X[i].slice());
+            }
+            let L = new Array(n).fill(0);
+            for (let it = 0; it < 40; it++) {
+              let ch = false;
+              for (let i = 0; i < n; i++) {
+                let bj = 0,
+                  bd = Infinity;
+                for (let j = 0; j < k; j++) {
+                  const dd = dist(X[i], C[j]);
+                  if (dd < bd) {
+                    bd = dd;
+                    bj = j;
+                  }
+                }
+                if (L[i] !== bj) {
+                  L[i] = bj;
+                  ch = true;
+                }
+              }
+              for (let j = 0; j < k; j++) {
+                const mem = X.filter((_, i) => L[i] === j);
+                if (!mem.length) continue;
+                for (let q = 0; q < d; q++)
+                  C[j][q] = mem.reduce((s, m) => s + m[q], 0) / mem.length;
+              }
+              if (!ch) break;
+            }
+            const inertia = X.reduce((s, x, i) => s + dist(x, C[L[i]]), 0);
+            if (!best || inertia < best.inertia) best = { inertia, L };
+          }
+          return best.L;
+        }
+        function assignSpeakers(k) {
+          const segs = S.segs;
+          if (k <= 1 || segs.length < 2) {
+            segs.forEach((s) => (s.spk = 0));
+            return;
+          }
+          const idx = segs
+            .map((s, i) => i)
+            .filter((i) => segs[i].feat && segs[i].end - segs[i].start >= 0.7);
+          k = Math.min(k, idx.length);
+          if (k <= 1) {
+            segs.forEach((s) => (s.spk = 0));
+            return;
+          }
+          const f0v = idx.map((i) => segs[i].feat.f0).filter((v) => v != null),
+            f0m = f0v.length ? f0v.reduce((a, b) => a + b, 0) / f0v.length : 0;
+          let X = idx.map((i) => [
+            ...segs[i].feat.cep,
+            segs[i].feat.f0 != null ? segs[i].feat.f0 : f0m,
+          ]);
+          const d = X[0].length;
+          for (let q = 0; q < d; q++) {
+            const m = X.reduce((s, x) => s + x[q], 0) / X.length,
+              sd =
+                Math.sqrt(
+                  X.reduce((s, x) => s + (x[q] - m) ** 2, 0) / X.length,
+                ) || 1;
+            X.forEach(
+              (x) => (x[q] = ((x[q] - m) / sd) * (q === d - 1 ? 2.2 : 1)),
+            );
+          }
+          const L = kmeans(X, k),
+            lab = new Array(segs.length).fill(-1);
+          idx.forEach((i, j) => (lab[i] = L[j]));
+          for (let i = 0; i < segs.length; i++)
+            if (lab[i] < 0) {
+              let p = i - 1;
+              while (p >= 0 && lab[p] < 0) p--;
+              let n = i + 1;
+              while (n < segs.length && lab[n] < 0) n++;
+              lab[i] = p >= 0 ? lab[p] : n < segs.length ? lab[n] : 0;
+            }
+          const order = [];
+          lab.forEach((l) => {
+            if (!order.includes(l)) order.push(l);
+          });
+          segs.forEach((s, i) => (s.spk = Math.min(3, order.indexOf(lab[i]))));
+        }
+        function buildTurns() {
+          const T = [];
+          for (const s of S.segs) {
+            const p = T[T.length - 1];
+            if (
+              p &&
+              p.spk === s.spk &&
+              s.start - p.end < 1.8 &&
+              p.text.length < 380
+            ) {
+              p.text += " " + s.text;
+              p.end = s.end;
+            } else
+              T.push({ start: s.start, end: s.end, text: s.text, spk: s.spk });
+          }
+          S.turns = T;
+        }
+
+        /* ---------- step 3 + 4: transcribe ---------- */
+        let asr = null,
+          asrName = null;
+        async function resample16k(ab) {
+          const off = new OfflineAudioContext(
+              1,
+              Math.ceil(ab.duration * 16000),
+              16000,
+            ),
+            src = off.createBufferSource();
+          src.buffer = ab;
+          src.connect(off.destination);
+          src.start();
+          return (await off.startRendering()).getChannelData(0);
+        }
+        async function transcribe() {
+          setStep(3, "active");
+          setStep(4, "");
+          try {
+            const ab = await ensureDecoded();
+            say("Preparing audio for Whisper…", "", "indet");
+            S.audio16 = await resample16k(ab);
+            const model = $("model").value;
+            if (!asr || asrName !== model) {
+              say("Loading Whisper model (first run downloads it)…", "", 2);
+              const { pipeline, env } =
+                await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
+              env.allowLocalModels = false;
+              asr = await pipeline("automatic-speech-recognition", model, {
+                progress_callback: (p) => {
+                  if (p.status === "progress")
+                    say(
+                      "Downloading model… " + Math.round(p.progress) + "%",
+                      "",
+                      p.progress,
+                    );
+                },
+              });
+              asrName = model;
+            }
+            const t0 = Date.now(),
+              timer = setInterval(
+                () =>
+                  say(
+                    "Listening & writing it down… " +
+                      Math.round((Date.now() - t0) / 1000) +
+                      "s",
+                    "",
+                    "indet",
+                  ),
+                1000,
+              );
+            say("Listening & writing it down…", "", "indet");
+            const o = {
+              chunk_length_s: 30,
+              stride_length_s: 5,
+              task: "transcribe",
+              return_timestamps: true,
+            };
+            if ($("lang").value) o.language = $("lang").value;
+            let out;
+            try {
+              out = await asr(S.audio16, o);
+            } finally {
+              clearInterval(timer);
+            }
+            setStep(3, "done");
+            setStep(4, "active");
+            say("Working out who said what…", "", "indet");
+            await tick();
+            const dur = ab.duration,
+              ch =
+                out.chunks && out.chunks.length
+                  ? out.chunks
+                  : [{ text: out.text || "", timestamp: [0, dur] }];
+            S.segs = ch
+              .map((c, i) => {
+                const st = c.timestamp[0] ?? 0,
+                  nx = ch[i + 1] && ch[i + 1].timestamp[0];
+                const en = c.timestamp[1] ?? nx ?? dur;
+                return {
+                  start: st,
+                  end: Math.max(en, st + 0.2),
+                  text: c.text.trim(),
+                  spk: 0,
+                  feat: null,
+                };
+              })
+              .filter((s) => s.text);
+            for (let i = 0; i < S.segs.length; i++) {
+              const s = S.segs[i],
+                a = Math.floor(s.start * 16000),
+                b = Math.min(
+                  S.audio16.length,
+                  Math.floor(Math.min(s.end, s.start + 12) * 16000),
+                );
+              s.feat = voiceFeatures(S.audio16.subarray(a, b));
+              if (i % 8 === 0) await tick();
+            }
+            assignSpeakers(+$("spk").value);
+            buildTurns();
+            setStep(4, "done");
+            say(
+              `Done — ${S.turns.length} turns, ${new Set(S.turns.map((t) => t.spk)).size} speaker(s) detected.`,
+              "ok",
+              100,
+            );
+            renderAll();
+            $("trPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+          } catch (e) {
+            [3, 4].forEach((n) => {
+              if ($("s" + n).classList.contains("active")) setStep(n, "error");
+            });
+            say("Transcription failed: " + e.message, "err");
+            throw e;
+          }
+        }
+
+        /* ---------- rendering ---------- */
+        const init = (i) =>
+          S.names[i]
+            .trim()
+            .split(/\s+/)
+            .map((w) => w[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase() || i + 1;
+        function renderLegend() {
+          const used = [...new Set(S.turns.map((t) => t.spk))].sort(),
+            k = Math.max(
+              +$("spk").value,
+              used.length ? Math.max(...used) + 1 : 0,
+            );
+          $("legend").innerHTML = Array.from(
+            { length: S.turns.length ? k : 0 },
+            (_, i) =>
+              `<div class="chip" style="--c:${COLORS[i]}"><i></i><input data-i="${i}" value="${esc(S.names[i])}" aria-label="Speaker name"></div>`,
+          ).join("");
+        }
+        function renderStats() {
+          if (!S.turns.length) {
+            $("stats").innerHTML = "";
+            return;
+          }
+          const words = S.turns.reduce(
+              (n, t) => n + (t.text.match(/\S+/g) || []).length,
+              0,
+            ),
+            dur =
+              (S.decoded && S.decoded.duration) ||
+              S.turns[S.turns.length - 1].end;
+          $("stats").innerHTML =
+            `<span>words <b>${words}</b></span><span>turns <b>${S.turns.length}</b></span><span>speakers <b>${new Set(S.turns.map((t) => t.spk)).size}</b></span><span>pace <b>${Math.round(words / (dur / 60))} wpm</b></span>`;
+        }
+        function hi(text) {
+          const q = S.query.trim();
+          if (!q) return esc(text);
+          return esc(text).replace(
+            new RegExp(
+              "(" + esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")",
+              "gi",
+            ),
+            "<mark>$1</mark>",
+          );
+        }
+        function renderTurns() {
+          const q = S.query.trim().toLowerCase(),
+            has = S.turns.length > 0;
+          $("emptyView").classList.toggle("hidden", has);
+          $("chatView").classList.toggle("hidden", !has || S.view !== "chat");
+          $("plainView").classList.toggle("hidden", !has || S.view !== "plain");
+          if (!has) return;
+          if (S.view === "plain") {
+            $("plainView").textContent = plainText();
+            return;
+          }
+          $("turns").innerHTML = S.turns
+            .map((t, i) =>
+              q && !t.text.toLowerCase().includes(q)
+                ? ""
+                : `<div class="turn" data-i="${i}" style="--c:${COLORS[t.spk]}"><button class="avatar" title="Click to change speaker">${esc(String(init(t.spk)))}</button>
+     <div class="bubble"><div class="meta"><span class="name" data-s="${t.spk}">${esc(S.names[t.spk])}</span><button class="ts" data-t="${t.start}">${fmt(t.start)}</button></div>
+     <div class="txt" contenteditable="true" spellcheck="false">${hi(t.text)}</div></div></div>`,
+            )
+            .join("");
+        }
+        function renderAll() {
+          renderLegend();
+          renderStats();
+          renderTurns();
+          drawWave();
+        }
+        const plainText = () =>
+          S.turns
+            .map((t) => `[${fmt(t.start)}] ${S.names[t.spk]}: ${t.text}`)
+            .join("\n\n");
+
+        $("turns").addEventListener("input", (e) => {
+          const t = e.target.closest(".turn");
+          if (t && e.target.classList.contains("txt")) {
+            S.turns[+t.dataset.i].text = e.target.textContent;
+            renderStats();
+          }
+        });
+        $("turns").addEventListener("click", (e) => {
+          const t = e.target.closest(".turn");
+          if (!t) return;
+          const i = +t.dataset.i;
+          if (e.target.closest(".avatar")) {
+            const k = Math.max(2, +$("spk").value);
+            S.turns[i].spk = (S.turns[i].spk + 1) % Math.min(4, k);
+            const c = COLORS[S.turns[i].spk];
+            t.style.setProperty("--c", c);
+            t.querySelector(".name").textContent = S.names[S.turns[i].spk];
+            t.querySelector(".name").dataset.s = S.turns[i].spk;
+            t.querySelector(".avatar").textContent = init(S.turns[i].spk);
+            renderStats();
+            drawWave();
+          } else if (e.target.closest(".ts")) {
+            const v = $("player");
+            v.currentTime = S.turns[i].start;
+            v.play();
+          }
+        });
+        $("legend").addEventListener("input", (e) => {
+          const i = +e.target.dataset.i;
+          S.names[i] = e.target.value || "Speaker " + (i + 1);
+          document.querySelectorAll(".name").forEach((n) => {
+            if (+n.dataset.s === i) n.textContent = S.names[i];
+          });
+          document.querySelectorAll(".turn").forEach((t) => {
+            if (S.turns[+t.dataset.i].spk === i)
+              t.querySelector(".avatar").textContent = init(i);
+          });
+          if (S.view === "plain") $("plainView").textContent = plainText();
+        });
+        $("search").oninput = (e) => {
+          S.query = e.target.value;
+          renderTurns();
+        };
+        $("viewSeg").onclick = (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          S.view = b.dataset.v;
+          [...$("viewSeg").children].forEach((x) =>
+            x.classList.toggle("on", x === b),
+          );
+          renderTurns();
+        };
+        $("spk").onchange = () => {
+          if (S.segs.length) {
+            assignSpeakers(+$("spk").value);
+            buildTurns();
+            renderAll();
+            toast("Speakers re-split (manual edits reset)");
+          } else renderLegend();
+        };
+        $("player").addEventListener("timeupdate", () => {
+          drawWave();
+          const t = $("player").currentTime;
+          let a = -1;
+          for (let i = 0; i < S.turns.length; i++) {
+            const nx = S.turns[i + 1] ? S.turns[i + 1].start : Infinity;
+            if (t >= S.turns[i].start && t < nx) {
+              a = i;
+              break;
+            }
+          }
+          document
+            .querySelectorAll(".turn.active")
+            .forEach((n) => n.classList.remove("active"));
+          const el = a >= 0 && document.querySelector(`.turn[data-i="${a}"]`);
+          if (el) {
+            el.classList.add("active");
+            if ($("follow").checked && !el.contains(document.activeElement)) {
+              const box = $("turns");
+              box.scrollTo({
+                top: el.offsetTop - box.offsetTop - 60,
+                behavior: "smooth",
+              });
+            }
+          }
+        });
+        $("player").addEventListener("loadedmetadata", drawWave);
+
+        /* ---------- export ---------- */
+        function save(name, content, type) {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([content], { type }));
+          a.download = name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        }
+        function endOf(i) {
+          const t = S.turns[i];
+          return Math.max(t.end, t.start + 0.5);
+        }
+        document.querySelectorAll("[data-exp]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              if (!S.turns.length) return toast("Nothing to export yet");
+              const base = S.name.replace(/\.[^.]+$/, "") + "_transcript",
+                k = b.dataset.exp;
+              if (k === "txt") save(base + ".txt", plainText(), "text/plain");
+              if (k === "srt")
+                save(
+                  base + ".srt",
+                  S.turns
+                    .map(
+                      (t, i) =>
+                        `${i + 1}\n${fmtSrt(t.start, ",")} --> ${fmtSrt(endOf(i), ",")}\n${S.names[t.spk]}: ${t.text}\n`,
+                    )
+                    .join("\n"),
+                  "text/plain",
+                );
+              if (k === "vtt")
+                save(
+                  base + ".vtt",
+                  "WEBVTT\n\n" +
+                    S.turns
+                      .map(
+                        (t, i) =>
+                          `${fmtSrt(t.start, ".")} --> ${fmtSrt(endOf(i), ".")}\n<v ${S.names[t.spk]}>${t.text}\n`,
+                      )
+                      .join("\n"),
+                  "text/vtt",
+                );
+              if (k === "json")
+                save(
+                  base + ".json",
+                  JSON.stringify(
+                    S.turns.map((t) => ({
+                      speaker: S.names[t.spk],
+                      start: +t.start.toFixed(2),
+                      end: +t.end.toFixed(2),
+                      text: t.text,
+                    })),
+                    null,
+                    2,
+                  ),
+                  "application/json",
+                );
+              toast("Saved ." + k);
+            }),
+        );
+        $("copyBtn").onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(plainText());
+            toast("Copied to clipboard");
+          } catch (_) {
+            toast("Copy blocked by the browser");
+          }
+        };
+
+        /* ---------- wiring ---------- */
+        async function guard(fn) {
+          if (S.busy) return;
+          setBusy(true);
+          try {
+            await fn();
+          } catch (_) {
+          } finally {
+            setBusy(false);
+          }
+        }
+        $("runAll").onclick = () =>
+          guard(async () => {
+            if (!S.video) await fetchVideo($("fbUrl").value.trim());
+            await makeMp3();
+            await transcribe();
+          });
+        $("fetchBtn").onclick = () =>
+          guard(() => fetchVideo($("fbUrl").value.trim()));
+        $("mp3Btn").onclick = () => guard(makeMp3);
+        $("trBtn").onclick = () => guard(transcribe);
+        $("fbUrl").addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            S.video = null;
+            $("runAll").click();
+          }
+        });
+        $("fbUrl").addEventListener("input", () => {
+          /* a new link means a new video */
+        });
+        $("runAll").addEventListener("mousedown", () => {
+          if ($("fbUrl").value.trim() && !S.fromFile) S.video = null;
+        });
+        $("cfgBtn").onclick = () => $("cfg").classList.toggle("hidden");
+        $("pasteBtn").onclick = async () => {
+          try {
+            $("fbUrl").value = (await navigator.clipboard.readText()).trim();
+            S.fromFile = false;
+          } catch (_) {
+            toast("Paste with Ctrl+V instead");
+          }
+        };
+        $("pickBtn").onclick = () => $("fileInput").click();
+        function takeFile(f) {
+          if (!f) return;
+          S.fromFile = true;
+          loadVideo(f, f.name);
+          say("Loaded " + f.name + " (" + fmtMB(f.size) + ").", "ok");
+        }
+        $("fileInput").onchange = (e) => takeFile(e.target.files[0]);
+        let dc = 0;
+        addEventListener("dragenter", (e) => {
+          e.preventDefault();
+          dc++;
+          $("drop").classList.add("on");
+        });
+        addEventListener("dragleave", () => {
+          if (--dc <= 0) {
+            dc = 0;
+            $("drop").classList.remove("on");
+          }
+        });
+        addEventListener("dragover", (e) => e.preventDefault());
+        addEventListener("drop", (e) => {
+          e.preventDefault();
+          dc = 0;
+          $("drop").classList.remove("on");
+          takeFile(e.dataTransfer.files[0]);
+        });
+        $("fbUrl").addEventListener("input", () => {
+          S.fromFile = false;
+        });
+      })();
+    </script>
+  </body>
+</html>
