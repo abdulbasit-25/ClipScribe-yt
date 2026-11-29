@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Video → MP3 → Transcript</title>
+    <style>
+      :root {
+        --bg: #0f1220;
+        --card: #181c30;
+        --card2: #1f2440;
+        --text: #e8eaf6;
+        --muted: #9aa0c3;
+        --accent: #6c8cff;
+        --accent2: #8b5cf6;
+        --ok: #34d399;
+        --err: #f87171;
+        --border: #2b3158;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: radial-gradient(
+          1200px 600px at 20% -10%,
+          #1b2150 0%,
+          var(--bg) 60%
+        );
+        color: var(--text);
+        min-height: 100vh;
+        padding: 32px 16px;
+      }
+      .wrap {
+        max-width: 860px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 28px;
+      }
+      .sub {
+        color: var(--muted);
+        margin-bottom: 24px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        margin-bottom: 18px;
+      }
+      .card h2 {
+        margin: 0 0 12px;
+        font-size: 17px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .num {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--accent), var(--accent2));
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      input[type="text"],
+      select {
+        flex: 1;
+        min-width: 180px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--card2);
+        color: var(--text);
+        font-size: 15px;
+        outline: none;
+      }
+      input[type="text"]:focus,
+      select:focus {
+        border-color: var(--accent);
+      }
+      button,
+      .btn {
+        padding: 12px 18px;
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 15px;
+        background: linear-gradient(135deg, var(--accent), var(--accent2));
+        color: #fff;
+        text-decoration: none;
+        display: inline-block;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      button.ghost,
+      .btn.ghost {
+        background: var(--card2);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      .status {
+        margin-top: 12px;
+        font-size: 14px;
+        min-height: 20px;
+      }
+      .status.ok {
+        color: var(--ok);
+      }
+      .status.err {
+        color: var(--err);
+      }
+      .bar {
+        height: 8px;
+        background: var(--card2);
+        border-radius: 99px;
+        overflow: hidden;
+        margin-top: 10px;
+        display: none;
+      }
+      .bar > div {
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, var(--accent), var(--accent2));
+        transition: width 0.2s;
+      }
+      video,
+      audio {
+        width: 100%;
+        margin-top: 12px;
+        border-radius: 10px;
+        background: #000;
+      }
+      textarea {
+        width: 100%;
+        min-height: 220px;
+        margin-top: 12px;
+        padding: 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--card2);
+        color: var(--text);
+        font-size: 15px;
+        line-height: 1.6;
+        resize: vertical;
+        font-family: inherit;
+      }
+      details {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      summary {
+        cursor: pointer;
+      }
+      .divider {
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+        margin: 14px 0 6px;
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Video → MP3 → Transcript</h1>
+      <div class="sub">
+        Paste a Facebook video link, grab the video, turn it into MP3, then
+        transcribe it.
+      </div>
+
+      <!-- STEP 1 -->
+      <div class="card">
+        <h2><span class="num">1</span> Get the video</h2>
+        <div class="row">
+          <input
+            type="text"
+            id="fbUrl"
+            placeholder="https://www.facebook.com/watch/?v=... or fb.watch/..."
+          />
+          <button id="fetchBtn">Download video</button>
+        </div>
+        <details>
+          <summary>Backend settings</summary>
+          <div class="row" style="margin-top: 10px">
+            <input type="text" id="apiBase" value="" />
+          </div>
+          <div class="hint">
+            Leave empty if you opened this page via
+            <code>python server.py</code> (same origin). Otherwise e.g.
+            <code>http://localhost:8000</code>.
+          </div>
+        </details>
+        <div class="divider">
+          — or, if the link doesn't work (private/blocked video) —
+        </div>
+        <div class="row">
+          <input
+            type="file"
+            id="fileInput"
+            accept="video/*,audio/*"
+            class="hidden"
+          />
+          <button class="ghost" id="pickBtn">
+            Upload a video/audio file instead
+          </button>
+        </div>
+        <div class="bar" id="bar1"><div></div></div>
+        <div class="status" id="st1"></div>
+        <video id="player" controls class="hidden"></video>
+        <div class="row hidden" id="dlVideoRow" style="margin-top: 12px">
+          <a class="btn ghost" id="dlVideo" download="video.mp4"
+            >⬇ Save video</a
+          >
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="card">
+        <h2><span class="num">2</span> Convert to MP3</h2>
+        <div class="row">
+          <select id="bitrate" style="max-width: 180px">
+            <option value="64">64 kbps (small)</option>
+            <option value="128" selected>128 kbps</option>
+            <option value="192">192 kbps</option>
+          </select>
+          <button id="mp3Btn" disabled>Convert to MP3</button>
+        </div>
+        <div class="bar" id="bar2"><div></div></div>
+        <div class="status" id="st2"></div>
+        <audio id="mp3Player" controls class="hidden"></audio>
+        <div class="row hidden" id="dlMp3Row" style="margin-top: 12px">
+          <a class="btn ghost" id="dlMp3" download="audio.mp3">⬇ Save MP3</a>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="card">
+        <h2><span class="num">3</span> Transcribe</h2>
+        <div class="row">
+          <select id="lang" style="max-width: 200px">
+            <option value="">Auto-detect language</option>
+            <option value="english">English</option>
+            <option value="urdu">Urdu</option>
+            <option value="hindi">Hindi</option>
+            <option value="arabic">Arabic</option>
+            <option value="spanish">Spanish</option>
+            <option value="french">French</option>
+            <option value="german">German</option>
+          </select>
+          <select id="model" style="max-width: 260px">
+            <option value="Xenova/whisper-tiny">Whisper tiny (fastest)</option>
+            <option value="Xenova/whisper-base" selected>
+              Whisper base (balanced)
+            </option>
+            <option value="Xenova/whisper-small">
+              Whisper small (most accurate, slow)
+            </option>
+          </select>
+          <button id="trBtn" disabled>Transcribe</button>
+        </div>
+        <div class="hint">
+          Runs entirely in your browser (Whisper via transformers.js). The model
+          downloads on first use (~40–250 MB), then it's cached.
+        </div>
+        <div class="bar" id="bar3"><div></div></div>
+        <div class="status" id="st3"></div>
+        <textarea
+          id="transcript"
+          placeholder="Transcript will appear here..."
+          readonly
+        ></textarea>
+        <div class="row" style="margin-top: 12px">
+          <button class="ghost" id="copyBtn">Copy text</button>
+          <button class="ghost" id="saveTxtBtn">Save .txt</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+    <script>
+      (() => {
+        const $ = (id) => document.getElementById(id);
+        let videoBlob = null;
+        let decoded = null; // AudioBuffer
+        let mp3Blob = null;
+
+        function setStatus(id, msg, type) {
+          const el = $(id);
+          el.textContent = msg;
+          el.className = "status" + (type ? " " + type : "");
+        }
+        function setBar(n, pct) {
+          const b = $("bar" + n);
+          b.style.display = pct == null ? "none" : "block";
+          if (pct != null)
+            b.firstElementChild.style.width = Math.min(100, pct) + "%";
+        }
+        function fmtMB(b) {
+          return (b / 1048576).toFixed(1) + " MB";
+        }
+
+        function loadVideo(blob, name) {
+          videoBlob = blob;
+          decoded = null;
+          mp3Blob = null;
+          const url = URL.createObjectURL(blob);
+          const p = $("player");
+          p.src = url;
+          p.classList.remove("hidden");
+          $("dlVideo").href = url;
+          $("dlVideo").download = name || "video.mp4";
+          $("dlVideoRow").classList.remove("hidden");
+          $("mp3Btn").disabled = false;
+          $("trBtn").disabled = false;
+          $("mp3Player").classList.add("hidden");
+          $("dlMp3Row").classList.add("hidden");
+          setStatus("st2", "");
+          setStatus("st3", "");
+        }
+
+        // ---------- STEP 1: download via backend ----------
+        $("fetchBtn").onclick = async () => {
+          const link = $("fbUrl").value.trim();
+          if (!/^https?:\/\//i.test(link)) {
+            setStatus("st1", "Paste a valid Facebook video URL.", "err");
+            return;
+          }
+          const base = $("apiBase").value.trim().replace(/\/$/, "");
+          $("fetchBtn").disabled = true;
+          setBar(1, 5);
+          setStatus("st1", "Asking the server to fetch the video…");
+          try {
+            const res = await fetch(
+              base + "/api/download?url=" + encodeURIComponent(link),
+            );
+            if (!res.ok) {
+              let msg = "Server error " + res.status;
+              try {
+                msg = (await res.json()).error || msg;
+              } catch (_) {}
+              throw new Error(msg);
+            }
+            const total = +res.headers.get("Content-Length") || 0;
+            const reader = res.body.getReader();
+            const chunks = [];
+            let got = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              got += value.length;
+              setBar(1, total ? (got / total) * 100 : 50);
+              setStatus("st1", "Downloading… " + fmtMB(got));
+            }
+            const blob = new Blob(chunks, {
+              type: res.headers.get("Content-Type") || "video/mp4",
+            });
+            loadVideo(blob, "facebook_video.mp4");
+            setBar(1, 100);
+            setStatus("st1", "Video ready (" + fmtMB(blob.size) + ").", "ok");
+          } catch (e) {
+            setBar(1, null);
+            setStatus(
+              "st1",
+              e.message +
+                " — is the backend running? You can also upload the file instead.",
+              "err",
+            );
+          } finally {
+            $("fetchBtn").disabled = false;
+          }
+        };
+
+        $("pickBtn").onclick = () => $("fileInput").click();
+        $("fileInput").onchange = (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          loadVideo(f, f.name);
+          setBar(1, null);
+          setStatus(
+            "st1",
+            "Loaded " + f.name + " (" + fmtMB(f.size) + ").",
+            "ok",
+          );
+        };
+
+        // ---------- decode audio ----------
+        async function getDecoded() {
+          if (decoded) return decoded;
+          const buf = await videoBlob.arrayBuffer();
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new Ctx();
+          try {
+            decoded = await ctx.decodeAudioData(buf);
+          } finally {
+            ctx.close();
+          }
+          return decoded;
+        }
+
+        // ---------- STEP 2: MP3 ----------
+        $("mp3Btn").onclick = async () => {
+          if (!videoBlob) return;
+          $("mp3Btn").disabled = true;
+          setBar(2, 2);
+          try {
+            setStatus("st2", "Extracting audio…");
+            const ab = await getDecoded();
+            const sr = ab.sampleRate;
+            const channels = Math.min(2, ab.numberOfChannels);
+            const kbps = +$("bitrate").value;
+            const enc = new lamejs.Mp3Encoder(channels, sr, kbps);
+            const toInt16 = (f) => {
+              const o = new Int16Array(f.length);
+              for (let i = 0; i < f.length; i++) {
+                const s = Math.max(-1, Math.min(1, f[i]));
+                o[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+              }
+              return o;
+            };
+            const L = toInt16(ab.getChannelData(0));
+            const R = channels > 1 ? toInt16(ab.getChannelData(1)) : null;
+            const block = 1152 * 10;
+            const parts = [];
+            for (let i = 0; i < L.length; i += block) {
+              const l = L.subarray(i, i + block);
+              const out =
+                channels > 1
+                  ? enc.encodeBuffer(l, R.subarray(i, i + block))
+                  : enc.encodeBuffer(l);
+              if (out.length) parts.push(new Uint8Array(out));
+              if ((i / block) % 40 === 0) {
+                setBar(2, (i / L.length) * 100);
+                setStatus(
+                  "st2",
+                  "Encoding MP3… " + Math.round((i / L.length) * 100) + "%",
+                );
+                await new Promise((r) => setTimeout(r));
+              }
+            }
+            const end = enc.flush();
+            if (end.length) parts.push(new Uint8Array(end));
+            mp3Blob = new Blob(parts, { type: "audio/mpeg" });
+            const url = URL.createObjectURL(mp3Blob);
+            $("mp3Player").src = url;
+            $("mp3Player").classList.remove("hidden");
+            $("dlMp3").href = url;
+            $("dlMp3Row").classList.remove("hidden");
+            setBar(2, 100);
+            setStatus("st2", "MP3 ready (" + fmtMB(mp3Blob.size) + ").", "ok");
+          } catch (e) {
+            setBar(2, null);
+            setStatus(
+              "st2",
+              "Could not convert: " +
+                e.message +
+                " (the browser may not be able to decode this file’s audio).",
+              "err",
+            );
+          } finally {
+            $("mp3Btn").disabled = false;
+          }
+        };
+
+        // ---------- STEP 3: Transcribe ----------
+        let asr = null,
+          asrModel = null;
+        async function resample16k(ab) {
+          const len = Math.ceil(ab.duration * 16000);
+          const off = new OfflineAudioContext(1, len, 16000);
+          const src = off.createBufferSource();
+          src.buffer = ab;
+          src.connect(off.destination);
+          src.start();
+          const r = await off.startRendering();
+          return r.getChannelData(0);
+        }
+
+        $("trBtn").onclick = async () => {
+          if (!videoBlob) return;
+          $("trBtn").disabled = true;
+          $("transcript").value = "";
+          setBar(3, 3);
+          try {
+            setStatus("st3", "Preparing audio…");
+            const ab = await getDecoded();
+            const audio = await resample16k(ab);
+
+            const modelName = $("model").value;
+            if (!asr || asrModel !== modelName) {
+              setStatus(
+                "st3",
+                "Loading Whisper model (first time downloads it)…",
+              );
+              const { pipeline, env } =
+                await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
+              env.allowLocalModels = false;
+              asr = await pipeline("automatic-speech-recognition", modelName, {
+                progress_callback: (p) => {
+                  if (p.status === "progress") {
+                    setBar(3, p.progress);
+                    setStatus(
+                      "st3",
+                      "Downloading model… " + Math.round(p.progress) + "%",
+                    );
+                  }
+                },
+              });
+              asrModel = modelName;
+            }
+            setBar(3, 60);
+            setStatus(
+              "st3",
+              "Transcribing… this can take a while for long videos.",
+            );
+            const lang = $("lang").value;
+            const opts = {
+              chunk_length_s: 30,
+              stride_length_s: 5,
+              task: "transcribe",
+              return_timestamps: false,
+            };
+            if (lang) opts.language = lang;
+            const out = await asr(audio, opts);
+            $("transcript").value = (out.text || "").trim();
+            setBar(3, 100);
+            setStatus("st3", "Done.", "ok");
+          } catch (e) {
+            setBar(3, null);
+            setStatus("st3", "Transcription failed: " + e.message, "err");
+          } finally {
+            $("trBtn").disabled = false;
+          }
+        };
+
+        $("copyBtn").onclick = async () => {
+          try {
+            await navigator.clipboard.writeText($("transcript").value);
+            setStatus("st3", "Copied.", "ok");
+          } catch (_) {}
+        };
+        $("saveTxtBtn").onclick = () => {
+          const t = $("transcript").value;
+          if (!t) return;
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
+          a.download = "transcript.txt";
+          a.click();
+        };
+      })();
+    </script>
+  </body>
+</html>
