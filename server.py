@@ -1,24 +1,43 @@
 """
-Tiny helper backend for index.html.
+ClipScribe helper backend — works with any site yt-dlp supports
+(Facebook, YouTube, Instagram, TikTok, X, Vimeo, Reddit, and 1000+ more).
 
 Setup:
-    pip install yt-dlp
-    (install ffmpeg too: https://ffmpeg.org)
+    pip install -U yt-dlp
+    install ffmpeg (recommended): https://ffmpeg.org
 Run:
     python server.py
 Then open http://localhost:8000
 """
 import glob
+import ipaddress
 import json
+import mimetypes
 import os
+import socket
 import subprocess
 import sys
 import tempfile
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 PORT = 8000
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def is_public_http_url(url):
+    """Allow http(s) links to public hosts only (blocks localhost / LAN addresses)."""
+    try:
+        u = urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return False
+        for info in socket.getaddrinfo(u.hostname, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -52,27 +71,28 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if u.path == "/api/download":
-            url = parse_qs(u.query).get("url", [""])[0]
-            host = urlparse(url).netloc.lower()
-            if not (host.endswith("facebook.com") or host.endswith("fb.watch") or host.endswith("fb.com")):
-                return self._json(400, {"error": "Only Facebook links are allowed."})
+            url = parse_qs(u.query).get("url", [""])[0].strip()
+            if not is_public_http_url(url):
+                return self._json(400, {"error": "Please paste a valid public video link (http/https)."})
             with tempfile.TemporaryDirectory() as tmp:
                 out = os.path.join(tmp, "video.%(ext)s")
-                cmd = [sys.executable, "-m", "yt_dlp", "-f", "mp4/best",
-                       "--no-playlist", "-o", out, url]
+                cmd = [sys.executable, "-m", "yt_dlp", "-f", "b[ext=mp4]/b/bv*+ba",
+                       "--merge-output-format", "mp4", "--no-playlist", "--no-warnings",
+                       "--max-filesize", "1500M", "-o", out, url]
                 try:
-                    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+                    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
                 except Exception as e:
                     return self._json(500, {"error": str(e)})
                 files = glob.glob(os.path.join(tmp, "video.*"))
                 if r.returncode != 0 or not files:
-                    err = (r.stderr or "yt-dlp failed").strip().splitlines()[-1]
-                    return self._json(502, {"error": err})
+                    lines = (r.stderr or "yt-dlp failed").strip().splitlines()
+                    return self._json(502, {"error": lines[-1] if lines else "yt-dlp failed"})
                 path = files[0]
                 size = os.path.getsize(path)
+                ctype = mimetypes.guess_type(path)[0] or "video/mp4"
                 self.send_response(200)
                 self._cors()
-                self.send_header("Content-Type", "video/mp4")
+                self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(size))
                 self.end_headers()
                 with open(path, "rb") as f:
@@ -84,5 +104,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Open http://localhost:{PORT}")
-    HTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    print(f"ClipScribe running -> http://localhost:{PORT}")
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
