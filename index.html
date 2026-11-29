@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ClipScribe — video to MP3 to dialogue</title>
+    <title>ClipScribe — video to MP3 to transcript</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -710,6 +710,11 @@
         background: rgba(255, 255, 255, 0.03);
         border-radius: 6px;
       }
+      .turn.line .ts {
+        color: var(--lime);
+        border-color: rgba(200, 255, 46, 0.35);
+        font-weight: 600;
+      }
       mark {
         background: var(--amber);
         color: var(--ink);
@@ -818,8 +823,9 @@
       <section class="hero">
         <h1>Paste a link.<br />Get the <em>conversation.</em></h1>
         <p>
-          Download a Facebook video, pull out the MP3, and get a transcript
-          split into who-said-what — all from one page.
+          Works with Facebook, YouTube, Instagram, TikTok, X and 1000+ other
+          sites. Download the video, pull out the MP3, and get a timestamped
+          transcript — all from one page.
         </p>
       </section>
 
@@ -841,7 +847,7 @@
           <input
             type="text"
             id="fbUrl"
-            placeholder="https://www.facebook.com/watch/?v=…  or  fb.watch/…"
+            placeholder="Paste any video link — Facebook, YouTube, Instagram, TikTok, X…"
             autocomplete="off"
             spellcheck="false"
           />
@@ -910,7 +916,7 @@
           <div class="step" id="s1"><b>1</b><span>Get video</span></div>
           <div class="step" id="s2"><b>2</b><span>Make MP3</span></div>
           <div class="step" id="s3"><b>3</b><span>Transcribe</span></div>
-          <div class="step" id="s4"><b>4</b><span>Split speakers</span></div>
+          <div class="step" id="s4"><b>4</b><span>Build dialogue</span></div>
         </div>
         <div class="msg" id="msg">Ready when you are.</div>
         <div class="gbar" id="gbar"><div></div></div>
@@ -969,11 +975,11 @@
             <button class="on" data-v="chat">Dialogue</button
             ><button data-v="plain">Plain</button>
           </div>
-          <select id="spk" title="Number of speakers">
-            <option value="1">1 speaker</option>
-            <option value="2" selected>2 speakers</option>
-            <option value="3">3 speakers</option>
-            <option value="4">4 speakers</option>
+          <select id="spk" title="Speaker labels (experimental)">
+            <option value="0" selected>Timestamps only</option>
+            <option value="2">Try 2 speakers (beta)</option>
+            <option value="3">Try 3 speakers (beta)</option>
+            <option value="4">Try 4 speakers (beta)</option>
           </select>
           <label class="follow"
             ><input type="checkbox" id="follow" checked />Follow along</label
@@ -986,7 +992,7 @@
         <div class="plain hidden" id="plainView"></div>
         <div class="empty" id="emptyView">
           <h4>Your dialogue will show up here</h4>
-          Run “Transcribe” and each line appears with a timestamp and speaker.
+          Run “Transcribe” and each line appears with the time it was spoken.
         </div>
         <div class="toolbar" style="margin: 16px 0 0">
           <button class="ghost small" id="copyBtn">Copy</button>
@@ -996,10 +1002,11 @@
           <button class="ghost small" data-exp="json">.json</button>
         </div>
         <div class="note">
-          Speakers are detected from voice characteristics (pitch and tone), so
-          it’s a good guess, not a guarantee. Click a round avatar to reassign a
-          line, click a name chip to rename, and click any text to edit it.
-          Choose the speaker count above if the auto split is off.
+          Each line shows the time range it was spoken — click it to jump the
+          video to that moment, and click any text to fix it. Speaker labels are
+          off by default because telling voices apart in a browser isn’t
+          reliable; if you turn on the beta, click a round avatar to reassign a
+          line and a name chip to rename.
         </div>
       </section>
     </main>
@@ -1053,6 +1060,10 @@
               ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
           );
         const tick = () => new Promise((r) => setTimeout(r, 16));
+        const spkOn = () => +$("spk").value >= 2;
+        const rng = (t) =>
+          fmt(t.start) + " – " + fmt(Math.max(t.end, t.start + 0.5));
+        const lab = (t) => (spkOn() ? S.names[t.spk] + ": " : "");
         let toastT;
         function toast(m) {
           const t = $("toast");
@@ -1111,7 +1122,7 @@
         }
         async function fetchVideo(link) {
           if (!/^https?:\/\//i.test(link)) {
-            say("Paste a valid Facebook video URL first.", "err");
+            say("Paste a valid video URL first (starting with http).", "err");
             setStep(1, "error");
             throw new Error("bad url");
           }
@@ -1148,7 +1159,7 @@
               new Blob(chunks, {
                 type: res.headers.get("Content-Type") || "video/mp4",
               }),
-              "facebook_video.mp4",
+              "clipscribe_video.mp4",
             );
             say("Video downloaded (" + fmtMB(got) + ").", "ok", 100);
           } catch (e) {
@@ -1563,6 +1574,15 @@
           segs.forEach((s, i) => (s.spk = Math.min(3, order.indexOf(lab[i]))));
         }
         function buildTurns() {
+          if (!spkOn()) {
+            S.turns = S.segs.map((s) => ({
+              start: s.start,
+              end: s.end,
+              text: s.text,
+              spk: 0,
+            }));
+            return;
+          }
           const T = [];
           for (const s of S.segs) {
             const p = T[T.length - 1];
@@ -1648,7 +1668,11 @@
             }
             setStep(3, "done");
             setStep(4, "active");
-            say("Working out who said what…", "", "indet");
+            say(
+              spkOn() ? "Working out who said what…" : "Building the timeline…",
+              "",
+              "indet",
+            );
             await tick();
             const dur = ab.duration,
               ch =
@@ -1676,14 +1700,16 @@
                   S.audio16.length,
                   Math.floor(Math.min(s.end, s.start + 12) * 16000),
                 );
-              s.feat = voiceFeatures(S.audio16.subarray(a, b));
+              s.feat = spkOn() ? voiceFeatures(S.audio16.subarray(a, b)) : null;
               if (i % 8 === 0) await tick();
             }
             assignSpeakers(+$("spk").value);
             buildTurns();
             setStep(4, "done");
             say(
-              `Done — ${S.turns.length} turns, ${new Set(S.turns.map((t) => t.spk)).size} speaker(s) detected.`,
+              spkOn()
+                ? `Done — ${S.turns.length} turns, ${new Set(S.turns.map((t) => t.spk)).size} speaker(s) guessed.`
+                : `Done — ${S.turns.length} timestamped lines.`,
               "ok",
               100,
             );
@@ -1714,7 +1740,7 @@
               used.length ? Math.max(...used) + 1 : 0,
             );
           $("legend").innerHTML = Array.from(
-            { length: S.turns.length ? k : 0 },
+            { length: S.turns.length && spkOn() ? k : 0 },
             (_, i) =>
               `<div class="chip" style="--c:${COLORS[i]}"><i></i><input data-i="${i}" value="${esc(S.names[i])}" aria-label="Speaker name"></div>`,
           ).join("");
@@ -1732,7 +1758,7 @@
               (S.decoded && S.decoded.duration) ||
               S.turns[S.turns.length - 1].end;
           $("stats").innerHTML =
-            `<span>words <b>${words}</b></span><span>turns <b>${S.turns.length}</b></span><span>speakers <b>${new Set(S.turns.map((t) => t.spk)).size}</b></span><span>pace <b>${Math.round(words / (dur / 60))} wpm</b></span>`;
+            `<span>words <b>${words}</b></span><span>lines <b>${S.turns.length}</b></span>${spkOn() ? `<span>speakers <b>${new Set(S.turns.map((t) => t.spk)).size}</b></span>` : ""}<span>pace <b>${Math.round(words / (dur / 60))} wpm</b></span>`;
         }
         function hi(text) {
           const q = S.query.trim();
@@ -1760,8 +1786,8 @@
             .map((t, i) =>
               q && !t.text.toLowerCase().includes(q)
                 ? ""
-                : `<div class="turn" data-i="${i}" style="--c:${COLORS[t.spk]}"><button class="avatar" title="Click to change speaker">${esc(String(init(t.spk)))}</button>
-     <div class="bubble"><div class="meta"><span class="name" data-s="${t.spk}">${esc(S.names[t.spk])}</span><button class="ts" data-t="${t.start}">${fmt(t.start)}</button></div>
+                : `<div class="turn${spkOn() ? "" : " line"}" data-i="${i}" style="--c:${COLORS[t.spk]}">${spkOn() ? `<button class="avatar" title="Click to change speaker">${esc(String(init(t.spk)))}</button>` : ""}
+     <div class="bubble"><div class="meta">${spkOn() ? `<span class="name" data-s="${t.spk}">${esc(S.names[t.spk])}</span>` : ""}<button class="ts" data-t="${t.start}">${rng(t)}</button></div>
      <div class="txt" contenteditable="true" spellcheck="false">${hi(t.text)}</div></div></div>`,
             )
             .join("");
@@ -1773,9 +1799,7 @@
           drawWave();
         }
         const plainText = () =>
-          S.turns
-            .map((t) => `[${fmt(t.start)}] ${S.names[t.spk]}: ${t.text}`)
-            .join("\n\n");
+          S.turns.map((t) => `[${rng(t)}] ${lab(t)}${t.text}`).join("\n\n");
 
         $("turns").addEventListener("input", (e) => {
           const t = e.target.closest(".turn");
@@ -1829,13 +1853,30 @@
           );
           renderTurns();
         };
-        $("spk").onchange = () => {
-          if (S.segs.length) {
-            assignSpeakers(+$("spk").value);
-            buildTurns();
-            renderAll();
-            toast("Speakers re-split (manual edits reset)");
-          } else renderLegend();
+        $("spk").onchange = async () => {
+          if (!S.segs.length) return renderLegend();
+          if (spkOn() && S.audio16 && S.segs.some((s) => !s.feat)) {
+            say("Analysing voices…", "", "indet");
+            await tick();
+            for (const s of S.segs)
+              if (!s.feat) {
+                const a = Math.floor(s.start * 16000),
+                  b = Math.min(
+                    S.audio16.length,
+                    Math.floor(Math.min(s.end, s.start + 12) * 16000),
+                  );
+                s.feat = voiceFeatures(S.audio16.subarray(a, b));
+              }
+            say("Voices analysed.", "ok");
+          }
+          assignSpeakers(+$("spk").value);
+          buildTurns();
+          renderAll();
+          toast(
+            spkOn()
+              ? "Speaker guess applied (manual edits reset)"
+              : "Showing timestamps only (manual edits reset)",
+          );
         };
         $("player").addEventListener("timeupdate", () => {
           drawWave();
@@ -1890,7 +1931,7 @@
                   S.turns
                     .map(
                       (t, i) =>
-                        `${i + 1}\n${fmtSrt(t.start, ",")} --> ${fmtSrt(endOf(i), ",")}\n${S.names[t.spk]}: ${t.text}\n`,
+                        `${i + 1}\n${fmtSrt(t.start, ",")} --> ${fmtSrt(endOf(i), ",")}\n${lab(t)}${t.text}\n`,
                     )
                     .join("\n"),
                   "text/plain",
@@ -1902,7 +1943,7 @@
                     S.turns
                       .map(
                         (t, i) =>
-                          `${fmtSrt(t.start, ".")} --> ${fmtSrt(endOf(i), ".")}\n<v ${S.names[t.spk]}>${t.text}\n`,
+                          `${fmtSrt(t.start, ".")} --> ${fmtSrt(endOf(i), ".")}\n${spkOn() ? "<v " + S.names[t.spk] + ">" : ""}${t.text}\n`,
                       )
                       .join("\n"),
                   "text/vtt",
@@ -1912,7 +1953,7 @@
                   base + ".json",
                   JSON.stringify(
                     S.turns.map((t) => ({
-                      speaker: S.names[t.spk],
+                      ...(spkOn() ? { speaker: S.names[t.spk] } : {}),
                       start: +t.start.toFixed(2),
                       end: +t.end.toFixed(2),
                       text: t.text,
